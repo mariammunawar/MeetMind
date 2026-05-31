@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MeetMind — AI Meeting Action Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F5F4FF;
+    --bg2: #FFFFFF;
+    --bg3: #EEF0FF;
+    --card: #FFFFFF;
+    --border: rgba(100,90,200,0.12);
+    --border2: rgba(100,90,200,0.22);
+    --accent: #6C5CE7;
+    --accent2: #8B7CF6;
+    --accent3: #5B4DD6;
+    --teal: #0D9488;
+    --amber: #B45309;
+    --red: #DC2626;
+    --green: #16A34A;
+    --text: #1A1635;
+    --text2: #4B4880;
+    --text3: #9794C0;
+    --glow: rgba(108,92,231,0.1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(108,92,231,0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(108,92,231,0.05) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Ambient glow blobs */
+  .blob {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(100px);
+    opacity: 0.12;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .blob1 { width: 500px; height: 500px; background: #A78BFA; top: -150px; right: -100px; opacity: 0.18; }
+  .blob2 { width: 400px; height: 400px; background: #5EEAD4; bottom: -100px; left: -100px; opacity: 0.14; }
+
+  /* Header */
+  header {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 24px 48px;
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(20px);
+    background: rgba(245,244,255,0.85);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'Syne', sans-serif;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    color: var(--text);
+  }
+
+  .logo-icon {
+    width: 34px;
+    height: 34px;
+    background: linear-gradient(135deg, var(--accent), var(--teal));
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+  }
+
+  .logo span { color: var(--accent2); }
+
+  .header-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    background: rgba(124,110,250,0.1);
+    border: 1px solid rgba(124,110,250,0.25);
+    border-radius: 100px;
+    font-size: 12px;
+    color: var(--accent3);
+    font-weight: 500;
+  }
+
+  .dot { width: 6px; height: 6px; background: var(--green); border-radius: 50%; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.8)} }
+
+  /* Main layout */
+  main {
+    position: relative;
+    z-index: 10;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 60px 48px;
+  }
+
+  /* Hero section */
+  .hero {
+    text-align: center;
+    margin-bottom: 60px;
+    animation: fadeUp 0.8s ease both;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .hero-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 14px;
+    background: rgba(124,110,250,0.08);
+    border: 1px solid rgba(124,110,250,0.2);
+    border-radius: 100px;
+    font-size: 12px;
+    color: var(--accent3);
+    font-weight: 500;
+    margin-bottom: 24px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .hero h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(36px, 5vw, 58px);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -1.5px;
+    margin-bottom: 16px;
+    background: linear-gradient(135deg, #fff 40%, var(--accent2) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .hero p {
+    font-size: 17px;
+    color: var(--text2);
+    font-weight: 300;
+    max-width: 480px;
+    margin: 0 auto;
+    line-height: 1.7;
+  }
+
+  /* Pipeline viz */
+  .pipeline {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    margin-bottom: 48px;
+    flex-wrap: wrap;
+    gap: 8px;
+    animation: fadeUp 0.8s 0.1s ease both;
+  }
+
+  .pipe-step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    font-size: 13px;
+    color: var(--text2);
+    font-weight: 500;
+    transition: all 0.3s ease;
+  }
+
+  .pipe-step.active {
+    background: rgba(124,110,250,0.15);
+    border-color: rgba(124,110,250,0.4);
+    color: var(--accent3);
+    box-shadow: 0 0 20px rgba(124,110,250,0.15);
+  }
+
+  .pipe-step.done {
+    background: rgba(45,212,191,0.1);
+    border-color: rgba(45,212,191,0.3);
+    color: var(--teal);
+  }
+
+  .pipe-num {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--border2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 700;
+  }
+
+  .pipe-step.active .pipe-num { background: var(--accent); color: white; }
+  .pipe-step.done .pipe-num { background: var(--teal); color: #0A0A0F; }
+
+  .pipe-arrow { color: var(--text3); font-size: 16px; padding: 0 4px; }
+
+  /* Input area */
+  .input-section {
+    animation: fadeUp 0.8s 0.2s ease both;
+    margin-bottom: 32px;
+  }
+
+  .input-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    overflow: hidden;
+    transition: border-color 0.3s;
+  }
+
+  .input-card:focus-within {
+    border-color: rgba(124,110,250,0.4);
+    box-shadow: 0 0 40px rgba(124,110,250,0.08);
+  }
+
+  .input-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .input-header-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--text2);
+    font-weight: 500;
+  }
+
+  .input-header-left span {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--teal));
+  }
+
+  .sample-btn {
+    background: none;
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 5px 12px;
+    color: var(--text2);
+    font-size: 12px;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.2s;
+  }
+
+  .sample-btn:hover { background: var(--bg3); color: var(--text); border-color: var(--border2); }
+
+  textarea {
+    width: 100%;
+    background: transparent;
+    border: none;
+    outline: none;
+    padding: 24px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    color: var(--text);
+    resize: none;
+    min-height: 160px;
+    line-height: 1.7;
+  }
+
+  textarea::placeholder { color: var(--text3); }
+
+  .input-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 24px;
+    border-top: 1px solid var(--border);
+  }
+
+  .char-count { font-size: 12px; color: var(--text3); }
+
+  .analyze-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 28px;
+    background: linear-gradient(135deg, var(--accent), #9B87FA);
+    border: none;
+    border-radius: 12px;
+    color: white;
+    font-size: 15px;
+    font-weight: 600;
+    font-family: 'DM Sans', sans-serif;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .analyze-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.1), transparent);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .analyze-btn:hover::before { opacity: 1; }
+  .analyze-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 30px rgba(124,110,250,0.4); }
+  .analyze-btn:active { transform: translateY(0); }
+  .analyze-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+
+  .btn-spinner {
+    width: 16px; height: 16px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .agent-status {
+    font-size: 13px;
+    color: var(--accent2);
+    min-height: 20px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 24px 12px;
+  }
+
+  .status-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 1s infinite;
+  }
+
+  /* Error */
+  .error-msg {
+    margin: 0 24px 16px;
+    padding: 12px 16px;
+    background: rgba(248,113,113,0.1);
+    border: 1px solid rgba(248,113,113,0.25);
+    border-radius: 10px;
+    font-size: 13px;
+    color: var(--red);
+    display: none;
+  }
+
+  /* Results */
+  .results { display: none; animation: fadeUp 0.5s ease both; }
+  .results.show { display: block; }
+
+  /* Stats row */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px 24px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .stat-card.total::before { background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+  .stat-card.high-p::before { background: linear-gradient(90deg, var(--red), #FB923C); }
+  .stat-card.participants::before { background: linear-gradient(90deg, var(--teal), #34D399); }
+
+  .stat-val {
+    font-family: 'Syne', sans-serif;
+    font-size: 36px;
+    font-weight: 800;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+
+  .stat-card.total .stat-val { color: var(--accent); }
+  .stat-card.high-p .stat-val { color: #DC2626; }
+  .stat-card.participants .stat-val { color: #0D9488; }
+  .stat-label { font-size: 13px; color: var(--text2); }
+
+  /* Summary */
+  .result-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    margin-bottom: 20px;
+    overflow: hidden;
+  }
+
+  .result-card-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .result-card-icon {
+    width: 32px; height: 32px;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px;
+  }
+
+  .icon-summary { background: rgba(124,110,250,0.15); }
+  .icon-actions { background: rgba(45,212,191,0.12); }
+
+  .result-card-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: -0.3px;
+  }
+
+  .summary-text {
+    padding: 20px 24px;
+    font-size: 15px;
+    color: var(--text2);
+    line-height: 1.8;
+    font-weight: 300;
+  }
+
+  .decisions-list {
+    padding: 0 24px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .decision-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--text2);
+  }
+
+  .decision-item::before {
+    content: '→';
+    color: var(--accent2);
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  /* Action items */
+  .actions-list {
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .action-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 16px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    transition: all 0.2s;
+    animation: slideIn 0.4s ease both;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(-12px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  .action-item:hover {
+    border-color: var(--border2);
+    background: var(--bg3);
+  }
+
+  .priority-badge {
+    padding: 4px 12px;
+    border-radius: 100px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .p-high { background: #FEE2E2; color: #B91C1C; border: 1px solid #FECACA; }
+  .p-medium { background: #FEF3C7; color: #92400E; border: 1px solid #FDE68A; }
+  .p-low { background: #DCFCE7; color: #15803D; border: 1px solid #BBF7D0; }
+
+  .action-body { flex: 1; }
+
+  .action-title {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text);
+    margin-bottom: 6px;
+    line-height: 1.4;
+  }
+
+  .action-meta {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .meta-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--text3);
+  }
+
+  .meta-item svg { width: 12px; height: 12px; opacity: 0.7; }
+
+  .action-notes {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--text3);
+    font-style: italic;
+    padding: 6px 10px;
+    background: rgba(124,110,250,0.05);
+    border-radius: 6px;
+    border-left: 2px solid rgba(124,110,250,0.2);
+  }
+
+  /* Footer */
+  footer {
+    position: relative;
+    z-index: 10;
+    text-align: center;
+    padding: 32px 48px;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+    color: var(--text3);
+    background: rgba(245,244,255,0.7);
+  }
+
+  footer span { color: var(--accent2); }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    header { padding: 16px 24px; }
+    main { padding: 40px 24px; }
+    .stats-row { grid-template-columns: 1fr; }
+    .hero h1 { font-size: 32px; }
+    .pipeline { gap: 6px; }
+    .pipe-step { font-size: 11px; padding: 6px 12px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="blob blob1"></div>
+<div class="blob blob2"></div>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🧠</div>
+    Meet<span>Mind</span>
+  </div>
+  <div class="header-badge">
+    <div class="dot"></div>
+    AI Powered — Mariam Munawar
+  </div>
+</header>
+
+<main>
+  <!-- Hero -->
+  <div class="hero">
+    <div class="hero-tag">✦ Agentic AI Project</div>
+      <h1>Turn meeting notes into<br>action items</h1>
+    <p>Paste your meeting notes above — AI will generate a summary, decisions, and prioritized tasks</p>
+  </div>
+
+  <!-- Pipeline -->
+  <div class="pipeline">
+    <div class="pipe-step" id="s1"><div class="pipe-num">1</div> Input</div>
+    <div class="pipe-arrow">→</div>
+    <div class="pipe-step" id="s2"><div class="pipe-num">2</div> Summarize</div>
+    <div class="pipe-arrow">→</div>
+    <div class="pipe-step" id="s3"><div class="pipe-num">3</div> Extract</div>
+    <div class="pipe-arrow">→</div>
+    <div class="pipe-step" id="s4"><div class="pipe-num">4</div> Prioritize</div>
+  </div>
+
+  <!-- Input -->
+  <div class="input-section">
+    <div class="input-card">
+      <div class="input-header">
+        <div class="input-header-left">
+          <span></span>
+          Meeting Notes / Transcript
+        </div>
+        <button class="sample-btn" onclick="loadSample()">Load Sample</button>
+      </div>
+      <textarea id="notes" placeholder="Paste your meeting notes here...
+
+For example:
+Team meeting was held today. Ali mentioned that the websit  e login page is slow, and it needs to be fixed this week. Sara is working on the database migration plan..." oninput="updateCount()"></textarea>
+      <div class="agent-status" id="agentStatus" style="display:none">
+        <div class="status-dot"></div>
+        <span id="statusText"></span>
+      </div>
+      <div class="error-msg" id="errorMsg"></div>
+      <div class="input-footer">
+        <div class="char-count" id="charCount">0 characters</div>
+        <button class="analyze-btn" id="analyzeBtn" onclick="analyze()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+          Analyze 
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <div class="results" id="results">
+    <div class="stats-row" id="statsRow"></div>
+
+    <div class="result-card">
+      <div class="result-card-header">
+        <div class="result-card-icon icon-summary">💡</div>
+        <div class="result-card-title">Meeting Summary</div>
+      </div>
+      <div class="summary-text" id="summaryText"></div>
+      <div class="decisions-list" id="decisionsList"></div>
+    </div>
+
+    <div class="result-card">
+      <div class="result-card-header">
+        <div class="result-card-icon icon-actions">✅</div>
+        <div class="result-card-title">Action Items</div>
+      </div>
+      <div class="actions-list" id="actionsList"></div>
+    </div>
+  </div>
+</main>
+
+<!-- <footer>
+  Built with <span>Groq LLaMA + FastAPI</span> — Agentic AI Project
+</footer> -->
+
+<script>
+const GROQ_API_KEY = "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"; // ← apni key yahan daalo
+
+const SAMPLE = `Project sync meeting was held today. Attendees: Ahmed (PM), Zara (Dev), Hassan (Design), Nadia (QA).
+
+Ahmed mentioned that the client demo is next Friday. Zara needs to fix 3 bugs on the landing page by Tuesday. Hassan needs to finalize mockups by Wednesday and Ahmed will send them over. Nadia will start regression testing on Thursday and also prepare the QA checklist.
+
+Ahmed will schedule a call with the client on Monday. Everyone agreed that the daily standup will be at 9:30am. Ahmed will meet with the CFO for budget approval this week.`;
+
+function loadSample() {
+  document.getElementById('notes').value = SAMPLE;
+  updateCount();
+}
+
+function updateCount() {
+  const len = document.getElementById('notes').value.length;
+  document.getElementById('charCount').textContent = len + ' characters';
+}
+
+function setStep(n) {
+  for(let i = 1; i <= 4; i++) {
+    const el = document.getElementById('s'+i);
+    el.className = 'pipe-step' + (i < n ? ' done' : i === n ? ' active' : '');
+  }
+}
+
+function showStatus(msg) {
+  const s = document.getElementById('agentStatus');
+  s.style.display = 'flex';
+  document.getElementById('statusText').textContent = msg;
+}
+
+function hideStatus() {
+  document.getElementById('agentStatus').style.display = 'none';
+}
+
+async function analyze() {
+  const notes = document.getElementById('notes').value.trim();
+  if (!notes) { showError('Meeting notes likho pehle!'); return; }
+
+  const btn = document.getElementById('analyzeBtn');
+  const errEl = document.getElementById('errorMsg');
+  errEl.style.display = 'none';
+  btn.disabled = true;
+  btn.innerHTML = '<div class="btn-spinner"></div> Processing...';
+  document.getElementById('results').className = 'results';
+
+  try {
+    setStep(2);
+    showStatus('Summarizing...');
+
+    const prompt = `You are an AI meeting analysis system. Analyze the meeting notes and respond ONLY with valid JSON, no markdown fences, no explanation.
+
+MEETING NOTES:
+${notes}
+
+Return this exact JSON structure:
+{
+  "summary": "2-3 sentence meeting summary",
+  "keyDecisions": ["decision 1", "decision 2"],
+  "totalParticipants": 0,
+  "actions": [
+    {
+      "task": "specific task",
+      "owner": "person name or null",
+      "deadline": "deadline or null",
+      "priority": "high|medium|low",
+      "notes": "extra context or null"
+    }
+  ]
+}
+
+Priority: today/tomorrow/client-facing = high, this week = medium, next week+ = low.`;
+
+    setStep(3);
+    showStatus('Extracting actions...');
+
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${GROQ_API_KEY}`
+      },
+      body: JSON.stringify({
+        model: 'llama-3.3-70b-versatile',
+        max_tokens: 1500,
+        temperature: 0.3,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error?.message || 'API error: ' + res.status);
+    }
+
+    const data = await res.json();
+    const text = data.choices[0].message.content.trim();
+    const clean = text.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(clean);
+
+    setStep(4);
+    showStatus('Prioritizing tasks...');
+    await new Promise(r => setTimeout(r, 600));
+
+    hideStatus();
+    setStep(5);
+    renderResults(parsed);
+
+  } catch(e) {
+    setStep(1);
+    hideStatus();
+    showError('Error: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg> Analyze `;
+  }
+}
+
+function renderResults(data) {
+  const actions = data.actions || [];
+  const high = actions.filter(a => a.priority === 'high').length;
+
+  // Stats
+  document.getElementById('statsRow').innerHTML = `
+    <div class="stat-card total">
+      <div class="stat-val">${actions.length}</div>
+      <div class="stat-label">Total Action Items</div>
+    </div>
+    <div class="stat-card high-p">
+      <div class="stat-val">${high}</div>
+      <div class="stat-label">High Priority Tasks</div>
+    </div>
+    <div class="stat-card participants">
+      <div class="stat-val">${data.totalParticipants || '—'}</div>
+      <div class="stat-label">Participants</div>
+    </div>
+  `;
+
+  // Summary
+  document.getElementById('summaryText').textContent = data.summary || '';
+  const dec = data.keyDecisions || [];
+  document.getElementById('decisionsList').innerHTML = dec.map(d =>
+    `<div class="decision-item">${d}</div>`
+  ).join('');
+
+  // Actions sorted
+  const order = { high: 0, medium: 1, low: 2 };
+  const sorted = [...actions].sort((a, b) => (order[a.priority] || 1) - (order[b.priority] || 1));
+
+  document.getElementById('actionsList').innerHTML = sorted.map((a, i) => `
+    <div class="action-item" style="animation-delay:${i * 0.08}s">
+      <span class="priority-badge p-${a.priority}">${a.priority}</span>
+      <div class="action-body">
+        <div class="action-title">${a.task}</div>
+        <div class="action-meta">
+          ${a.owner ? `<div class="meta-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+            ${a.owner}
+          </div>` : ''}
+          ${a.deadline ? `<div class="meta-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            ${a.deadline}
+          </div>` : ''}
+        </div>
+        ${a.notes ? `<div class="action-notes">${a.notes}</div>` : ''}
+      </div>
+    </div>
+  `).join('');
+
+  document.getElementById('results').className = 'results show';
+}
+
+function showError(msg) {
+  const el = document.getElementById('errorMsg');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+updateCount();
+</script>
+</body>
+</html>
